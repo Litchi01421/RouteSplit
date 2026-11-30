@@ -1,0 +1,35 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build
+        shell: cmd
+        run: build.cmd
+
+      - name: Self-test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\bin\RouteSplit.exe" `
+            -ArgumentList "--selftest","selftest.txt" -Wait -PassThru
+          Get-Content .\selftest.txt
+          if ($p.ExitCode -ne 0) { exit $p.ExitCode }
+          if (-not (Select-String -Path .\selftest.txt -Pattern 'FAIL=0')) {
+            throw 'self-test failed'
+          }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RouteSplit
+          path: bin/RouteSplit.exe
+          if-no-files-found: error
