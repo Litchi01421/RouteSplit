@@ -70,6 +70,7 @@ namespace RouteSplit.V4
         {
             _adapters = null;
             _dnsRouteChecked.Clear();
+            Net.InvalidateAdapterCache();
         }
 
         public AdapterInfo AdapterForRole(string role)
@@ -98,11 +99,16 @@ namespace RouteSplit.V4
             AppConfig cfg = _store.Config;
             string gateway = cfg.GatewayIp(role);
             if (string.IsNullOrEmpty(gateway)) { detail = "gateway not configured"; return "noGateway"; }
+            if (prefixLength == 0)
+            {
+                detail = "default route is never owned by a policy";
+                return "excluded";
+            }
             if (Net.IsReservedIpPart(destinationIp)) { detail = "reserved destination"; return "excluded"; }
             bool dnsSource = source.StartsWith("dns", StringComparison.OrdinalIgnoreCase);
-            if (!dnsSource && Resolver.IsDnsInfrastructureIp(destinationIp, cfg, Adapters))
+            if (!dnsSource && Resolver.IsProtectedPolicyDestination(destinationIp, cfg, Adapters))
             {
-                detail = "dns infrastructure address; policy route refused";
+                detail = "infrastructure/local destination; policy route refused";
                 return "excluded";
             }
             if (dnsSource && !_secondaryAvailable)
@@ -315,6 +321,11 @@ namespace RouteSplit.V4
 
         public bool RemoveOwned(OwnedRouteRecord r)
         {
+            if (r.PrefixLength == 0)
+            {
+                Log.Warn("Route", "拒绝删除默认路由记录: " + r.Prefix);
+                return false;
+            }
             bool ok = Net.DeleteRoute(r.Destination, r.PrefixLength, r.Gateway, r.IfIndex);
             _store.RemoveRouteRecord(r.Prefix, r.Gateway, r.IfIndex);
             if (ok) Log.Info("Route", "删除路由: " + r.Prefix + " -> " + r.Gateway);
@@ -364,6 +375,11 @@ namespace RouteSplit.V4
                 bool match = string.Equals(source, sourcePrefix, StringComparison.OrdinalIgnoreCase)
                     || source.StartsWith(sourcePrefix + ":", StringComparison.OrdinalIgnoreCase);
                 if (!match) continue;
+                if (r.PrefixLength == 0)
+                {
+                    Log.Warn("Route", "拒绝删除默认路由记录: " + r.Prefix);
+                    continue;
+                }
                 if (keepIds != null && source.Length > sourcePrefix.Length + 1)
                 {
                     int id;
@@ -412,6 +428,11 @@ namespace RouteSplit.V4
             {
                 if (string.Equals(routes[i].Gateway, gateway, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (routes[i].PrefixLength == 0)
+                    {
+                        Log.Warn("Route", "拒绝删除默认路由记录: " + routes[i].Prefix);
+                        continue;
+                    }
                     Net.DeleteRoute(routes[i].Destination, routes[i].PrefixLength, routes[i].Gateway, routes[i].IfIndex);
                     _store.RemoveRouteRecord(routes[i].Prefix, routes[i].Gateway, routes[i].IfIndex);
                     n++;
@@ -428,6 +449,11 @@ namespace RouteSplit.V4
             int n = 0;
             for (int i = 0; i < routes.Length; i++)
             {
+                if (routes[i].PrefixLength == 0)
+                {
+                    Log.Warn("Route", "拒绝删除默认路由记录: " + routes[i].Prefix);
+                    continue;
+                }
                 if (Net.DeleteRoute(routes[i].Destination, routes[i].PrefixLength, routes[i].Gateway, routes[i].IfIndex)) n++;
             }
             _store.ClearRouteRecords();
@@ -475,6 +501,7 @@ namespace RouteSplit.V4
             for (int i = 0; i < routes.Length; i++)
             {
                 OwnedRouteRecord rec = routes[i];
+                if (rec.PrefixLength == 0) continue;
                 bool dnsSource = rec.Source != null && rec.Source.StartsWith("dns", StringComparison.OrdinalIgnoreCase);
                 if (!_secondaryAvailable && string.Equals(rec.Gateway, cfg.SecondaryGateway, StringComparison.OrdinalIgnoreCase))
                     continue;

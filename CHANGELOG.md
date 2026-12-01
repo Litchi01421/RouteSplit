@@ -2,6 +2,23 @@
 
 All notable changes to the public RouteSplit edition are documented here.
 
+## 1.0.1 - 2026-12-01
+
+### Fixed
+
+- Faster first dashboard paint: adapter enumeration is cached for 2 seconds and
+  the state endpoint has a 1-second budget instead of blocking on a hung VPN or
+  virtual adapter.
+- Safer policy routing: configured default gateways, adapter addresses, DNS
+  servers, on-link hosts and the default route are now refused as policy
+  destinations. Route cleanup also skips the default route.
+
+### Verification
+
+- Self-tests: 51 checks.
+- API smoke: templates endpoint absent (404), template import adds 0, generic
+  text import works.
+
 ## 1.0.0 - 2026-11-30
 
 First independent public release. RouteSplit is a Windows dual-gateway

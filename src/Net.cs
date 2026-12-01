@@ -112,6 +112,15 @@ namespace RouteSplit.V4
     /// </summary>
     public static class Net
     {
+        // Adapter enumeration is surprisingly expensive on machines with VPN,
+        // WSL, Docker or disconnected virtual NICs. The dashboard polls state
+        // frequently, so keep a short-lived snapshot instead of querying WMI/IP
+        // properties two or three times per request.
+        private static readonly object _adapterCacheLock = new object();
+        private static List<AdapterInfo> _adapterCache;
+        private static DateTime _adapterCacheAt = DateTime.MinValue;
+        private const int AdapterCacheMs = 2000;
+
         // ---------------- constants ----------------
         public const uint ERROR_SUCCESS = 0;
         public const uint ERROR_FILE_NOT_FOUND = 2;
@@ -257,8 +266,46 @@ namespace RouteSplit.V4
         }
 
         // ---------------- adapters ----------------
+        public static void InvalidateAdapterCache()
+        {
+            lock (_adapterCacheLock) { _adapterCache = null; _adapterCacheAt = DateTime.MinValue; }
+        }
+
+        /// <summary>
+        /// Non-critical callers (dashboard state) should never wait many seconds
+        /// for a dead VPN/virtual adapter to answer. Start enumeration in the
+        /// background, wait only a short moment, and fall back to an empty list;
+        /// the completed enumeration populates the normal cache for next poll.
+        /// </summary>
+        public static List<AdapterInfo> GetAdaptersForState(int timeoutMs)
+        {
+            lock (_adapterCacheLock)
+            {
+                if (_adapterCache != null && (DateTime.UtcNow - _adapterCacheAt).TotalMilliseconds < AdapterCacheMs)
+                    return new List<AdapterInfo>(_adapterCache);
+            }
+            if (timeoutMs < 100) timeoutMs = 100;
+            Thread t = new Thread(delegate()
+            {
+                try { GetAdapters(); } catch { }
+            });
+            t.IsBackground = true;
+            t.Start();
+            t.Join(timeoutMs);
+            lock (_adapterCacheLock)
+            {
+                if (_adapterCache != null) return new List<AdapterInfo>(_adapterCache);
+            }
+            return new List<AdapterInfo>();
+        }
+
         public static List<AdapterInfo> GetAdapters()
         {
+            lock (_adapterCacheLock)
+            {
+                if (_adapterCache != null && (DateTime.UtcNow - _adapterCacheAt).TotalMilliseconds < AdapterCacheMs)
+                    return new List<AdapterInfo>(_adapterCache);
+            }
             List<AdapterInfo> list = new List<AdapterInfo>();
             NetworkInterface[] nics = NetworkInterface.GetAllNetworkInterfaces();
             for (int i = 0; i < nics.Length; i++)
@@ -314,6 +361,7 @@ namespace RouteSplit.V4
                 if (x.IsUp != y.IsUp) return x.IsUp ? -1 : 1;
                 return string.Compare(x.Name, y.Name, StringComparison.OrdinalIgnoreCase);
             });
+            lock (_adapterCacheLock) { _adapterCache = new List<AdapterInfo>(list); _adapterCacheAt = DateTime.UtcNow; }
             return list;
         }
 

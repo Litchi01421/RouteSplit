@@ -210,6 +210,7 @@ namespace RouteSplit.V4
             {
                 _adapters = null;
             }
+            Net.InvalidateAdapterCache();
         }
 
         public bool IsDnsInfrastructureIp(string ip)
@@ -539,6 +540,58 @@ namespace RouteSplit.V4
                 if (a == null || a.Dns == null) continue;
                 for (int i = 0; i < a.Dns.Length; i++)
                     if (string.Equals(a.Dns[i], ip, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Destinations that must never receive a policy route: DNS resolvers,
+        /// default gateways, adapter addresses and hosts inside a directly
+        /// connected subnet. Routing one of these through the secondary gateway
+        /// can make the local machine appear completely offline (DNS, gateway
+        /// or on-link peer unreachable), which is far worse than a missing split.
+        /// </summary>
+        public static bool IsProtectedPolicyDestination(string ip, AppConfig cfg, IEnumerable<AdapterInfo> adapters)
+        {
+            if (string.IsNullOrEmpty(ip)) return true;
+            if (IsDnsInfrastructureIp(ip, cfg, adapters)) return true;
+            if (cfg != null && (string.Equals(ip, cfg.MainGateway, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(ip, cfg.SecondaryGateway, StringComparison.OrdinalIgnoreCase))) return true;
+            if (adapters == null) return false;
+            foreach (AdapterInfo a in adapters)
+            {
+                if (a == null) continue;
+                if (a.Ipv4 != null)
+                {
+                    for (int i = 0; i < a.Ipv4.Length; i++)
+                        if (string.Equals(a.Ipv4[i], ip, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                if (a.Gateways != null)
+                {
+                    for (int i = 0; i < a.Gateways.Length; i++)
+                        if (string.Equals(a.Gateways[i], ip, StringComparison.OrdinalIgnoreCase)) return true;
+                }
+                if (InAdapterSubnet(ip, a)) return true;
+            }
+            return false;
+        }
+
+        private static bool InAdapterSubnet(string ip, AdapterInfo a)
+        {
+            uint addr;
+            if (!Rules.TryParseIpv4(ip, out addr)) return false;
+            if (a.Ipv4 == null || a.Ipv4.Length == 0) return false;
+            for (int i = 0; i < a.Ipv4.Length; i++)
+            {
+                uint local;
+                if (!Rules.TryParseIpv4(a.Ipv4[i], out local)) continue;
+                uint mask = 0xFFFFFF00u;
+                if (a.Ipv4Masks != null && i < a.Ipv4Masks.Length)
+                {
+                    uint parsed;
+                    if (Rules.TryParseIpv4(a.Ipv4Masks[i], out parsed)) mask = parsed;
+                }
+                if ((addr & mask) == (local & mask)) return true;
             }
             return false;
         }

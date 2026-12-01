@@ -327,7 +327,7 @@
       var running = s.engine && s.engine.running;
       side.className = "engine-pill" + (running ? " on" : (s.configReady ? " warn" : ""));
       sideText.textContent = (running ? RT.t("common.running") : RT.t("common.stopped")) + " · " + RT.modeLabel(s.engine.mode);
-      document.getElementById("side-version").textContent = "v" + (s.version || "1.0.0");
+      document.getElementById("side-version").textContent = "v" + (s.version || "1.0.1");
     }
     document.getElementById("btn-lang").textContent = RT.lang === "zh-CN" ? "EN" : "中文";
   };
@@ -620,7 +620,7 @@
     var els = document.querySelectorAll("[data-i18n]");
     for (var i = 0; i < els.length; i++) els[i].textContent = RT.t(els[i].getAttribute("data-i18n"));
     var sideVer = document.getElementById("side-version");
-    if (sideVer && RT.state) sideVer.textContent = "v" + (RT.state.version || "1.0.0");
+    if (sideVer && RT.state) sideVer.textContent = "v" + (RT.state.version || "1.0.1");
   };
 
   /* ---------------- dashboard ---------------- */

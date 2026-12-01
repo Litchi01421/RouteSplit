@@ -30,6 +30,7 @@ namespace RouteSplit.V4
             TestRoutePreservation();
             TestLiveRouteTtl();
             TestDnsInfrastructureSafety();
+            TestProtectedPolicyDestination();
             TestReplaceExecutable();
             TestServiceProcessWait();
             TestRouteSource();
@@ -200,6 +201,28 @@ namespace RouteSplit.V4
                 "left=" + store.Routes.Length);
         }
 
+        private static void TestProtectedPolicyDestination()
+        {
+            AppConfig cfg = AppConfig.Defaults();
+            cfg.MainGateway = "192.0.2.1";
+            cfg.SecondaryGateway = "198.51.100.1";
+            cfg.CustomDns = "223.5.5.5";
+            List<AdapterInfo> adapters = new List<AdapterInfo>();
+            AdapterInfo a = new AdapterInfo();
+            a.Name = "TestNIC";
+            a.Ipv4 = new string[] { "192.0.2.10" };
+            a.Ipv4Masks = new string[] { "255.255.255.0" };
+            a.Gateways = new string[] { "192.0.2.1" };
+            a.Dns = new string[] { "192.0.2.1" };
+            a.IsUp = true;
+            adapters.Add(a);
+            Check("route.protected.gateway", Resolver.IsProtectedPolicyDestination("192.0.2.1", cfg, adapters), "primary gateway refused");
+            Check("route.protected.onlink", Resolver.IsProtectedPolicyDestination("192.0.2.55", cfg, adapters), "on-link host refused");
+            Check("route.protected.adapter", Resolver.IsProtectedPolicyDestination("192.0.2.10", cfg, adapters), "adapter address refused");
+            Check("route.protected.customdns", Resolver.IsProtectedPolicyDestination("223.5.5.5", cfg, adapters), "custom DNS refused");
+            Check("route.protected.public", !Resolver.IsProtectedPolicyDestination("203.0.113.9", cfg, adapters), "public destination allowed");
+        }
+
         private static void TestReplaceExecutable()
         {
             string dir = Path.Combine(Path.GetTempPath(), "rt-replace-" + Guid.NewGuid().ToString("N"));
@@ -253,18 +276,18 @@ namespace RouteSplit.V4
             Check("route.onlink.mask.no", !RouteManager.IsOnLink(a, "10.2.9.9"), "10.2.9.9 outside /16");
 
             AdapterInfo b = new AdapterInfo();
-            b.Ipv4 = new string[] { "10.0.0.43" };
+            b.Ipv4 = new string[] { "192.0.2.43" };
             b.Ipv4Masks = new string[0];
             Check("route.onlink.fallback",
-                RouteManager.IsOnLink(b, "10.0.0.99") && !RouteManager.IsOnLink(b, "10.0.1.1"),
+                RouteManager.IsOnLink(b, "192.0.2.99") && !RouteManager.IsOnLink(b, "192.0.3.1"),
                 "/24 fallback");
         }
 
         private static void TestGatewayCleanupRole()
         {
             Store store = new Store();
-            store.Config.MainGateway = "10.0.0.1";
-            store.Config.SecondaryGateway = "10.0.0.2";
+            store.Config.MainGateway = "192.0.2.1";
+            store.Config.SecondaryGateway = "192.0.2.2";
             RouteManager routes = new RouteManager(store);
             store.AddRouteRecord(FakeRoute("203.0.113.99/32", "203.0.113.99", "target:99"));
             int removedByMain = routes.RemoveSourceOnOtherGateway("target:99", Rules.GatewayMain);
@@ -279,7 +302,7 @@ namespace RouteSplit.V4
             r.Prefix = prefix;
             r.Destination = destination;
             r.PrefixLength = 32;
-            r.Gateway = "10.0.0.1";
+            r.Gateway = "192.0.2.1";
             r.IfIndex = 1;
             r.NicName = "test";
             r.Metric = 15;

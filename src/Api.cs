@@ -230,7 +230,7 @@ namespace RouteSplit.V4
             int enabledTargets = 0;
             for (int i = 0; i < ts.Length; i++) if (ts[i].Enabled) enabledTargets++;
 
-            List<AdapterInfo> adapters = Net.GetAdapters();
+            List<AdapterInfo> adapters = Net.GetAdaptersForState(1000);
             Dictionary<string, object> mainGw = GatewayJson(cfg, Rules.GatewayMain, adapters);
             Dictionary<string, object> secGw = GatewayJson(cfg, Rules.GatewaySecondary, adapters);
 
@@ -260,7 +260,7 @@ namespace RouteSplit.V4
                     "defaults", _b.Routes.DefaultRouteReport(),
                     "max", cfg.EngineMaxRoutes),
                 "hosts", Hosts.GetStatus().ToJson(),
-                "adapters", AdaptersJson(),
+                "adapters", AdaptersJson(adapters),
                 "system", SystemJson(),
                 "backups", BackupsCached());
         }
@@ -298,7 +298,11 @@ namespace RouteSplit.V4
 
         private List<object> AdaptersJson()
         {
-            List<AdapterInfo> adapters = Net.GetAdapters();
+            return AdaptersJson(Net.GetAdapters());
+        }
+
+        private List<object> AdaptersJson(List<AdapterInfo> adapters)
+        {
             AppConfig cfg = _b.Store.Config;
             AdapterInfo main = Net.FindAdapter(adapters, cfg.MainNicName);
             if (main == null) main = Net.FindAdapterByGateway(adapters, cfg.MainGateway);

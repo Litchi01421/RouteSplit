@@ -3,7 +3,7 @@ window.RT_I18N = {
   "zh-CN": {
     "app.name": "RouteSplit",
     "app.tagline": "双网关分流控制台",
-    "app.version": "V1.0.0",
+    "app.version": "V1.0.1",
     "nav.dashboard": "仪表盘",
     "nav.targets": "分流目标",
     "nav.excludes": "排除规则",
@@ -619,7 +619,7 @@ window.RT_I18N = {
   "en-US": {
     "app.name": "RouteSplit",
     "app.tagline": "Dual Gateway Console",
-    "app.version": "V1.0.0",
+    "app.version": "V1.0.1",
     "nav.dashboard": "Dashboard",
     "nav.targets": "Targets",
     "nav.excludes": "Exclusions",

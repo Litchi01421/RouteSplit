@@ -23,7 +23,7 @@ namespace RouteSplit.V4
     internal static class Program
     {
         public const string ProductName = "RouteSplit";
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string Channel = "stable";
         public const string UiTitle = "RouteSplit · 双网关分流控制台";
 

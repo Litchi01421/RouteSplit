@@ -30,8 +30,12 @@ no proxy, no packet capture, no per-application configuration.
 > Windows service, watches DNS and TCP ownership locally, and applies `/32`
 > routes for the destinations you select. Everything else stays untouched.
 
-### What's new in V1.0.0
+### What's new in V1.0.1
 
+- **Faster dashboard** — adapter enumeration is cached and the state API has a
+  1-second budget, so a hung VPN or virtual adapter cannot block first paint.
+- **Safer policy routing** — default gateways, DNS servers, on-link hosts and the
+  default route are protected from policy routing.
 - **Reliable in-place updates** — replaces a running executable by renaming it,
   not deleting it; failed upgrades roll back to the previous service.
 - **Public desktop shortcut** — install and update create a shortcut every local
@@ -132,8 +136,8 @@ browser extension or a separate server.
 Get the latest release:
 
 - [**RouteSplit releases**](https://github.com/Litchi01421/RouteSplit/releases)
-- `RouteSplit.V1.0.0.exe` — single native executable
-- `RouteSplit-v1.0.0-win-x64.zip` — portable package with README and checksums
+- `RouteSplit.V1.0.1.exe` — single native executable
+- `RouteSplit-v1.0.1-win-x64.zip` — portable package with README and checksums
 
 **Requirements:** Windows 10/11 x64. .NET Framework 4.x is already present on
 supported Windows versions; no SDK or runtime installation is needed.
